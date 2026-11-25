@@ -141,23 +141,34 @@ function wallSegmentFt(room, side) {
 // Which room (if any) a click is literally inside — used for the Closet
 // tool, which attaches its new room to whichever room you clicked into,
 // unlike door/window/missing-wall placement which is forgiving about
-// clicking near a room's edge.
+// clicking near a room's edge. A closet sits inside its parent's own
+// rectangle, so a click inside it is ALSO inside the parent — picks the
+// smallest (most specific/innermost) match rather than whichever room
+// happens to come first, so a click inside a closet actually means the
+// closet, not the room it's nested in.
 function findRoomContainingPoint(pointFt, rooms) {
+  let best = null;
+  let bestArea = Infinity;
   for (const room of rooms) {
     const x0 = Number(room.floorplan_x) || 0;
     const y0 = Number(room.floorplan_y) || 0;
     const w0 = Number(room.width_ft) || 0;
     const l0 = Number(room.length_ft) || 0;
     if (pointFt.xFt >= x0 && pointFt.xFt <= x0 + w0 && pointFt.yFt >= y0 && pointFt.yFt <= y0 + l0) {
-      return room;
+      const area = w0 * l0;
+      if (area < bestArea) {
+        bestArea = area;
+        best = room;
+      }
     }
   }
-  return null;
+  return best;
 }
 
 function findNearestWall(pointFt, rooms) {
   let bestRoom = null;
   let bestRoomDist = Infinity;
+  let bestRoomArea = Infinity;
   for (const room of rooms) {
     const x0 = Number(room.floorplan_x) || 0;
     const y0 = Number(room.floorplan_y) || 0;
@@ -172,12 +183,18 @@ function findNearestWall(pointFt, rooms) {
 
     // Distance from the click to this room's own rectangle (0 if the
     // click is inside it) — picks whichever room the click actually
-    // belongs to when two rooms' padded zones overlap.
+    // belongs to when two rooms' padded zones overlap. A closet sits
+    // inside its parent's own rectangle, so a click inside it is also
+    // "inside" the parent (both distance 0) — the area tiebreak then
+    // picks the smaller, more specific room (the closet) instead of
+    // whichever was checked first.
     const dx = Math.max(x0 - pointFt.xFt, 0, pointFt.xFt - (x0 + w0));
     const dy = Math.max(y0 - pointFt.yFt, 0, pointFt.yFt - (y0 + l0));
     const roomDist = Math.hypot(dx, dy);
-    if (roomDist < bestRoomDist) {
+    const roomArea = w0 * l0;
+    if (roomDist < bestRoomDist || (roomDist === bestRoomDist && roomArea < bestRoomArea)) {
       bestRoomDist = roomDist;
+      bestRoomArea = roomArea;
       bestRoom = { room, x0, y0, w0, l0 };
     }
   }
