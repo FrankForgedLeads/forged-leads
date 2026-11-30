@@ -1267,7 +1267,10 @@ function WallWithOpenings({ room, side, color, selectedOpeningId, onSelectOpenin
         const ey = horizontal ? ay : ay + endFt * PX_PER_FT;
         const style = openingRenderStyle(o.type);
         const selected = selectedOpeningId === o.id;
-        const openingColor = selected ? "#0f172a" : style.color;
+        // Bright red when selected — a selected opening is one you're
+        // about to edit or delete, so it should read as "targeted," not
+        // just a slightly-darker version of its normal color.
+        const openingColor = selected ? "#dc2626" : style.color;
         const symbol = OPENING_TYPES[o.type]?.symbol || "plain";
         return (
           <g key={o.id} className="cursor-pointer" onClick={(e) => onSelectOpening(o.id, e)}>
@@ -1294,7 +1297,7 @@ function WallWithOpenings({ room, side, color, selectedOpeningId, onSelectOpenin
                 x2={ex}
                 y2={ey}
                 stroke={openingColor}
-                strokeWidth={style.width}
+                strokeWidth={selected ? style.width + 2 : style.width}
                 strokeDasharray={selected ? undefined : style.dash}
                 strokeLinecap="butt"
               />
