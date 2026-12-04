@@ -230,3 +230,19 @@ export function buildRoomHierarchy(rooms) {
     childrenOf: (roomId) => sortRooms(childrenByParent.get(roomId) || []),
   };
 }
+
+// Where a door/window/missing-wall opening of a given width actually
+// lands on a wall, centered on the exact point the user clicked (clickFt
+// = distance along the wall from its start). Clamped so the opening
+// never runs past either end of the wall — shifted inward, not shrunk,
+// so a click near a corner still gets the full-width opening, just
+// pushed in from the edge. Pulled out as its own function (instead of
+// being inlined where it's placed) so the live hover preview and the
+// actual placement are guaranteed to compute the identical position —
+// what you see hovering is exactly what you get on click.
+export function centeredOpeningOffsetFt({ clickFt, wallLenFt, openingWidthFt }) {
+  const raw = (Number(clickFt) || 0) - (Number(openingWidthFt) || 0) / 2;
+  const maxOffset = Math.max(0, (Number(wallLenFt) || 0) - (Number(openingWidthFt) || 0));
+  const offset = Math.max(0, Math.min(raw, maxOffset));
+  return Number.isFinite(offset) ? offset : 0;
+}

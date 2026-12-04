@@ -21,6 +21,7 @@ import {
   defaultOpeningFor,
   wallSideLengthFt,
   buildRoomHierarchy,
+  centeredOpeningOffsetFt,
   OPENING_TYPES,
 } from "../lib/remodel/floorplanGeometry.js";
 import {
@@ -439,13 +440,11 @@ export default function RemodelFloorPlan() {
   async function handleAttachOpening(hit, openingType) {
     const def = defaultOpeningFor(openingType);
     const wallLenFt = wallSideLengthFt(hit.side, hit.room.width_ft, hit.room.length_ft);
-    const rawOffsetFt = (Number(hit.offsetFt) || 0) - def.width_ft / 2;
-    let offsetFt = Math.max(0, Math.min(rawOffsetFt, Math.max(0, wallLenFt - def.width_ft)));
-    // A room too narrow for this opening's default width (or any other
-    // unexpected input) can leave this non-finite — Postgres would reject a
-    // NaN/undefined offset_ft outright, so fall back to the start of the
-    // wall rather than losing the whole placement.
-    if (!Number.isFinite(offsetFt)) offsetFt = 0;
+    const offsetFt = centeredOpeningOffsetFt({
+      clickFt: hit.offsetFt,
+      wallLenFt,
+      openingWidthFt: def.width_ft,
+    });
     const opening = await addRoomOpening({
       roomId: hit.room.id,
       wallSide: hit.side,
@@ -938,10 +937,13 @@ export default function RemodelFloorPlan() {
                 />
               ))}
               {hoverWall && (
-                <WallHighlight
-                  hit={hoverWall}
-                  color={tool === "door" ? "#eab308" : tool === "missing" ? "#ef4444" : "#38bdf8"}
-                />
+                <>
+                  <WallHighlight
+                    hit={hoverWall}
+                    color={tool === "door" ? "#eab308" : tool === "missing" ? "#ef4444" : "#38bdf8"}
+                  />
+                  <OpeningGhostPreview hit={hoverWall} tool={tool} />
+                </>
               )}
               {marqueeRect && (
                 <rect
@@ -959,10 +961,10 @@ export default function RemodelFloorPlan() {
           </svg>
           <p className="mt-2 text-xs text-white/40">
             {tool === "room" && "Click the canvas to place a room, then set its size on the right."}
-            {tool === "door" && "Move near a wall and click to attach a door."}
-            {tool === "window" && "Move near a wall and click to attach a window."}
+            {tool === "door" && "Move over a wall to preview exactly where the door will land, then click to place it."}
+            {tool === "window" && "Move over a wall to preview exactly where the window will land, then click to place it."}
             {tool === "missing" &&
-              "Move near a wall and click to mark part of it missing, then set the exact feet and pick \"No wall\" or \"Half wall\" on the right."}
+              "Move over a wall to preview the missing section, click to place it, then set the exact feet and pick \"No wall\" or \"Half wall\" on the right."}
             {tool === "closet" && "Click inside a room to attach a closet to it."}
             {tool === "select" &&
               "Click a room to select it. Drag a box over empty space (or shift-click rooms one by one) to highlight several, then drag any of their red dots to move the whole group together. Drag a yellow dot (corner or wall-middle) to resize a room. R = room, D = door, W = window, M = missing wall, C = closet, Esc = select, Delete = remove selection."}
@@ -1322,6 +1324,73 @@ function WallHighlight({ hit, color }) {
       strokeWidth="9"
       strokeLinecap="square"
     />
+  );
+}
+
+// A faint "ghost" of exactly what D/W/M would place if you clicked right
+// now — same centering math (centeredOpeningOffsetFt) and the same
+// symbol renderer (DoorSwing/BifoldFold/plain line) as the real opening,
+// so there's never a surprise between what you see while hovering and
+// what actually gets placed. Also shows the opening's width, since seeing
+// a number is what "measuring the door" while you move the mouse means.
+function OpeningGhostPreview({ hit, tool }) {
+  const openingType = tool === "missing" ? "open_no_wall" : tool;
+  const def = defaultOpeningFor(openingType);
+  const wallLenFt = wallSideLengthFt(hit.side, hit.room.width_ft, hit.room.length_ft);
+  const offsetFt = centeredOpeningOffsetFt({
+    clickFt: hit.offsetFt,
+    wallLenFt,
+    openingWidthFt: def.width_ft,
+  });
+
+  const { a } = wallSegmentFt(hit.room, hit.side);
+  const ax = a.x * PX_PER_FT;
+  const ay = a.y * PX_PER_FT;
+  const horizontal = hit.side === "N" || hit.side === "S";
+  const startFt = offsetFt;
+  const endFt = offsetFt + def.width_ft;
+  const sx = horizontal ? ax + startFt * PX_PER_FT : ax;
+  const sy = horizontal ? ay : ay + startFt * PX_PER_FT;
+  const ex = horizontal ? ax + endFt * PX_PER_FT : ax;
+  const ey = horizontal ? ay : ay + endFt * PX_PER_FT;
+
+  const style = openingRenderStyle(def.type);
+  const symbol = OPENING_TYPES[def.type]?.symbol || "plain";
+  const inward = OPENING_INWARD[hit.side];
+  const labelX = (sx + ex) / 2 + inward.x * 16;
+  const labelY = (sy + ey) / 2 + inward.y * 16;
+
+  return (
+    <g style={{ opacity: 0.55, pointerEvents: "none" }}>
+      <line x1={sx} y1={sy} x2={ex} y2={ey} stroke="#fff" strokeWidth="7" strokeLinecap="butt" />
+      {symbol === "swing" ? (
+        <DoorSwing sx={sx} sy={sy} ex={ex} ey={ey} side={hit.side} color={style.color} />
+      ) : symbol === "fold" ? (
+        <BifoldFold sx={sx} sy={sy} ex={ex} ey={ey} color={style.color} />
+      ) : (
+        <line
+          x1={sx}
+          y1={sy}
+          x2={ex}
+          y2={ey}
+          stroke={style.color}
+          strokeWidth={style.width}
+          strokeDasharray={style.dash}
+          strokeLinecap="butt"
+        />
+      )}
+      <text
+        x={labelX}
+        y={labelY}
+        textAnchor="middle"
+        dominantBaseline="central"
+        fontSize="11"
+        fontWeight="bold"
+        fill="#1e293b"
+      >
+        {def.width_ft}'
+      </text>
+    </g>
   );
 }
 

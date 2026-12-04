@@ -7,6 +7,7 @@ import {
   fitRectangleToAreaAndPerimeter,
   defaultOpeningFor,
   buildRoomHierarchy,
+  centeredOpeningOffsetFt,
   OPENING_TYPES,
 } from "../floorplanGeometry.js";
 
@@ -168,5 +169,50 @@ describe("buildRoomHierarchy", () => {
   it("handles an empty or missing room list", () => {
     expect(buildRoomHierarchy([]).topLevel).toEqual([]);
     expect(buildRoomHierarchy(undefined).topLevel).toEqual([]);
+  });
+});
+
+describe("centeredOpeningOffsetFt", () => {
+  // A 16x14 room — N/S walls are 16 LF, E/W walls are 14 LF — exercising
+  // all four sides per the "must work on all four walls" requirement.
+  const widthFt = 16;
+  const lengthFt = 14;
+  const openingWidthFt = 3; // a standard door
+
+  for (const side of ["N", "S", "E", "W"]) {
+    const wallLenFt = wallSideLengthFt(side, widthFt, lengthFt);
+
+    it(`centers a door on a click in the exact middle of the ${side} wall`, () => {
+      const clickFt = wallLenFt / 2;
+      const offset = centeredOpeningOffsetFt({ clickFt, wallLenFt, openingWidthFt });
+      expect(offset).toBeCloseTo(wallLenFt / 2 - openingWidthFt / 2, 5);
+      // The door's own center ends up exactly where the user clicked.
+      expect(offset + openingWidthFt / 2).toBeCloseTo(clickFt, 5);
+    });
+
+    it(`keeps a door fully on the ${side} wall for a click near its start`, () => {
+      const clickFt = 0.2; // a click right at the corner
+      const offset = centeredOpeningOffsetFt({ clickFt, wallLenFt, openingWidthFt });
+      expect(offset).toBe(0); // shifted inward, not shrunk
+      expect(offset + openingWidthFt).toBeLessThanOrEqual(wallLenFt);
+    });
+
+    it(`keeps a door fully on the ${side} wall for a click near its end`, () => {
+      const clickFt = wallLenFt - 0.2;
+      const offset = centeredOpeningOffsetFt({ clickFt, wallLenFt, openingWidthFt });
+      expect(offset + openingWidthFt).toBeCloseTo(wallLenFt, 5);
+      expect(offset).toBeGreaterThanOrEqual(0);
+    });
+  }
+
+  it("falls back to 0 instead of NaN for a wall shorter than the opening", () => {
+    const offset = centeredOpeningOffsetFt({ clickFt: 2, wallLenFt: 1, openingWidthFt: 6 });
+    expect(Number.isFinite(offset)).toBe(true);
+    expect(offset).toBe(0);
+  });
+
+  it("falls back to 0 for non-finite input instead of propagating NaN", () => {
+    expect(centeredOpeningOffsetFt({ clickFt: NaN, wallLenFt: 10, openingWidthFt: 3 })).toBe(0);
+    expect(centeredOpeningOffsetFt({ clickFt: 5, wallLenFt: 10, openingWidthFt: undefined })).toBe(5);
   });
 });
