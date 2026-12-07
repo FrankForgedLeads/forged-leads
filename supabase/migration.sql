@@ -2763,6 +2763,20 @@ grant update (
 ) on public.remodel_rooms to authenticated;
 
 -- ============================================================================
+-- LAUNCH AUDIT FIX — profiles.logo_path was never added to the authenticated
+-- user's column grant when the white-label logo feature was built. Storage
+-- upload (uploadLogo in lib/api/profile.js) succeeded every time, but the
+-- follow-up `profiles.update({ logo_path })` call that records which file to
+-- use was silently rejected by Postgres — so no uploaded logo has ever
+-- actually been saved to a profile, and none has ever appeared on an
+-- exported PDF. free_review_used_at and card_fingerprint are correctly left
+-- out of this grant — both are set only by service-role server code
+-- (netlify/functions), never by the signed-in user directly.
+-- ============================================================================
+revoke update on public.profiles from authenticated;
+grant update (full_name, company, phone, role, logo_path) on public.profiles to authenticated;
+
+-- ============================================================================
 -- End of migration.
 -- Next: run supabase/seed_items.sql to load the Vault's starting item set.
 -- ============================================================================
