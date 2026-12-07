@@ -8,7 +8,9 @@ const APP_LINKS = [
   { to: "/dashboard", label: "Dashboard" },
   { to: "/vault", label: "Vault" },
   { to: "/claims", label: "Reviews" },
-  { to: "/remodel", label: "Remodel" },
+  // Remodel is hidden from customer-facing nav for launch (business
+  // decision) — the route, code, and all saved data are untouched, so
+  // this is reversible by just restoring this one line.
   { to: "/pricing-reference", label: "Pricing Reference" },
 ];
 
