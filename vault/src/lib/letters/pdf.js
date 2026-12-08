@@ -7,7 +7,10 @@ const MARGIN = 54; // 0.75in
 const PAGE_WIDTH = 612; // US Letter, pt
 const PAGE_HEIGHT = 792;
 const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
-const FOOTER_RESERVE = 46; // space kept clear at the bottom for the disclaimer
+const FOOTER_FONT_SIZE = 7.5;
+const FOOTER_LINE_HEIGHT = 10;
+const FOOTER_BOTTOM_PAD = 12; // clearance below "Page X of Y" and the physical page edge
+const CONTENT_FOOTER_GAP = 8; // clearance between the last body line and the first footer line
 // Photo Evidence (vault-photos): print size for an embedded photo — "a
 // reasonable print size (not full page)" per the product spec. ~2.5in wide.
 const PHOTO_PRINT_WIDTH = 180;
@@ -46,8 +49,20 @@ export async function generateLetterPdf({
   const logo = await loadEmbeddableLogo(logoPath);
   let y = MARGIN;
 
+  // Footer height depends on how many lines the disclaimer wraps to at this
+  // page width, so it's measured once up front and the footer's start
+  // position is anchored to the bottom of the page and computed from that
+  // line count — a fixed start position would push a taller footer (if the
+  // disclaimer's text grows) past the physical page edge instead.
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(FOOTER_FONT_SIZE);
+  const footerLines = doc.splitTextToSize(VAULT_DISCLAIMER, CONTENT_WIDTH);
+  const footerStartY =
+    PAGE_HEIGHT - FOOTER_BOTTOM_PAD - footerLines.length * FOOTER_LINE_HEIGHT;
+  const contentCutoff = footerStartY - CONTENT_FOOTER_GAP;
+
   function ensureSpace(needed) {
-    if (y + needed > PAGE_HEIGHT - FOOTER_RESERVE) {
+    if (y + needed > contentCutoff) {
       doc.addPage();
       y = MARGIN;
     }
@@ -188,23 +203,21 @@ export async function generateLetterPdf({
   paragraph(sigLines, { gapBefore: 20 });
 
   // --- Disclaimer footer on every page --------------------------------------
-  // The disclaimer is long enough to wrap to 2 lines at this width, so the
+  // The disclaimer wraps to multiple lines at this width, so the
   // page-number goes on its own line *after* the wrapped text — printing it
   // at the same fixed y as line 1 (an earlier version of this code) made it
   // overlap whichever disclaimer line happened to run long.
   const pageCount = doc.getNumberOfPages();
-  const footerLines = doc.splitTextToSize(VAULT_DISCLAIMER, CONTENT_WIDTH);
-  const footerLineHeight = 10;
 
   for (let i = 1; i <= pageCount; i++) {
     doc.setPage(i);
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(7.5);
+    doc.setFontSize(FOOTER_FONT_SIZE);
     doc.setTextColor(120);
-    let fy = PAGE_HEIGHT - MARGIN + 8;
+    let fy = footerStartY;
     for (const line of footerLines) {
       doc.text(line, MARGIN, fy);
-      fy += footerLineHeight;
+      fy += FOOTER_LINE_HEIGHT;
     }
     doc.text(`Page ${i} of ${pageCount}`, PAGE_WIDTH - MARGIN, fy, { align: "right" });
     doc.setTextColor(0);

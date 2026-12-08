@@ -6,7 +6,9 @@ const MARGIN = 54; // 0.75in
 const PAGE_WIDTH = 612; // US Letter, pt
 const PAGE_HEIGHT = 792;
 const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
-const FOOTER_RESERVE = 58; // this footer carries two disclaimers, taller than the letter's
+const FOOTER_LINE_HEIGHT = 9.5;
+const FOOTER_BOTTOM_PAD = 12; // clearance below "Page X of Y" and the physical page edge
+const CONTENT_FOOTER_GAP = 8; // clearance between the last body line and the first footer line
 
 const SCOPE_STATUS_LABEL = {
   not_found_in_estimate: "Potentially Missing",
@@ -42,8 +44,25 @@ export async function generateReviewSummaryPdf({ claim, rows, findings, files })
   const doc = new jsPDF({ unit: "pt", format: "letter" });
   let y = MARGIN;
 
+  // Footer height depends on how many lines the two disclaimers wrap to at
+  // this page width, so it's measured once up front (same font/size used
+  // when actually drawing it below), and the footer's start position is
+  // anchored to the bottom of the page and computed from that line count —
+  // a fixed start position would push a taller footer (if either
+  // disclaimer's text grows) past the physical page edge instead.
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(7);
+  const footerText = `${ANALYSIS_DISCLAIMER} ${VAULT_DISCLAIMER}`;
+  const footerLines = doc.splitTextToSize(footerText, CONTENT_WIDTH);
+  // "Page X of Y" prints one line below the last disclaimer line (see the
+  // footer-drawing loop near the end of this function), so its height
+  // counts toward the anchor too.
+  const footerStartY =
+    PAGE_HEIGHT - FOOTER_BOTTOM_PAD - footerLines.length * FOOTER_LINE_HEIGHT;
+  const contentCutoff = footerStartY - CONTENT_FOOTER_GAP;
+
   function ensureSpace(needed) {
-    if (y + needed > PAGE_HEIGHT - FOOTER_RESERVE) {
+    if (y + needed > contentCutoff) {
       doc.addPage();
       y = MARGIN;
     }
@@ -252,19 +271,16 @@ export async function generateReviewSummaryPdf({ claim, rows, findings, files })
 
   // --- Disclaimer + page-number footer on every page ---------------------------
   const pageCount = doc.getNumberOfPages();
-  const footerText = `${ANALYSIS_DISCLAIMER} ${VAULT_DISCLAIMER}`;
-  const footerLines = doc.splitTextToSize(footerText, CONTENT_WIDTH);
-  const footerLineHeight = 9.5;
 
   for (let i = 1; i <= pageCount; i++) {
     doc.setPage(i);
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7);
     doc.setTextColor(120);
-    let fy = PAGE_HEIGHT - MARGIN + 10;
+    let fy = footerStartY;
     for (const line of footerLines) {
       doc.text(line, MARGIN, fy);
-      fy += footerLineHeight;
+      fy += FOOTER_LINE_HEIGHT;
     }
     doc.text(`Page ${i} of ${pageCount}`, PAGE_WIDTH - MARGIN, fy, { align: "right" });
     doc.setTextColor(0);

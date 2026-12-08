@@ -116,36 +116,69 @@ export default function Terms() {
         </p>
       </S>
 
-      <S title="9. Limitation of liability">
+      <S title="9. No agency, representation, or negotiation">
+        <p>
+          Beeyond LLC is a software provider, not a public adjuster, contractor, insurance agent,
+          or law firm. Using the Service does not make Beeyond LLC your agent, representative, or
+          partner, and does not make Beeyond LLC a party to your claim, your contract with your
+          client, or your relationship with any insurer. Beeyond LLC does not communicate with
+          insurers, policyholders, or clients on your behalf, does not negotiate settlements or
+          payment terms for you, and has no visibility into and no control over how you use the
+          Service in any specific negotiation, dispute, or transaction.
+        </p>
+      </S>
+
+      <S title="10. Limitation of liability">
         <p>
           The Service is a documentation aid. You — not Beeyond LLC — are solely responsible for
           the accuracy, completeness, and final content of any estimate you prepare, review, or
-          submit, whether or not you used Vault in preparing it.
+          submit, whether or not you used Vault in preparing it, and for every professional
+          decision, representation, and negotiation you make using it.
         </p>
         <p>
-          Beeyond LLC is not liable for claim outcomes, carrier decisions, code interpretations,
-          or any damages arising from reliance on reference data in the Vault. Beeyond LLC has no
-          relationship with, and bears no responsibility for the acts, omissions, or conduct of,
-          any public adjuster, contractor, insurance carrier, or other third party who reviews,
-          relies on, submits, or otherwise acts on an estimate or letter you generate using the
+          Beeyond LLC is not a party to, and has no involvement in, any insurance claim,
+          negotiation, settlement, or payment dispute between you and any insurer, policyholder,
+          client, or other third party. Beeyond LLC is not liable for claim outcomes, settlement
+          or payment amounts, carrier decisions, code interpretations, or any damages — financial,
+          professional, or otherwise — arising from your use of the Service, your reliance on its
+          reference data, or your negotiations or communications with any insurer, public
+          adjuster, contractor, policyholder, or client. This includes, without limitation, any
+          dispute over the amount, timing, or collection of payment owed to you by a client or by
+          an insurer.
+        </p>
+        <p>
+          Beeyond LLC has no relationship with, and bears no responsibility for the acts,
+          omissions, representations, or conduct of, any public adjuster, contractor, insurance
+          carrier, policyholder, client, or other third party who reviews, relies on, submits,
+          negotiates with, or otherwise acts on an estimate or letter you generate using the
           Service. To the maximum extent permitted by law, our total liability for any claim
           relating to the Service is limited to the amount you paid us in the 12 months before the
           claim arose.
         </p>
       </S>
 
-      <S title="10. Governing law">
+      <S title="11. Indemnification">
+        <p>
+          You agree to defend, indemnify, and hold harmless Beeyond LLC, its owners, and its
+          employees from any claim, demand, loss, or liability — including reasonable attorneys'
+          fees — arising out of or related to your use of the Service, the estimates or letters you
+          prepare or submit, or any dispute, negotiation, or payment issue between you and any
+          insurer, public adjuster, policyholder, client, or other third party.
+        </p>
+      </S>
+
+      <S title="12. Governing law">
         <p>These Terms are governed by the laws of the State of Florida.</p>
       </S>
 
-      <S title="11. Changes">
+      <S title="13. Changes">
         <p>
           We may update these Terms from time to time. Material changes will be communicated by
           email or in-app notice before they take effect.
         </p>
       </S>
 
-      <S title="12. Contact">
+      <S title="14. Contact">
         <p>
           Questions about these Terms:{" "}
           <a href="mailto:beeyondvault@outlook.com" className="text-gold-500 underline">
