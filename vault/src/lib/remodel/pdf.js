@@ -1,5 +1,5 @@
 import { formatCurrency } from "../format.js";
-import { getLogoSignedUrl } from "../api/profile.js";
+import { loadEmbeddableLogo } from "../pdfLogo.js";
 import { VAULT_DISCLAIMER } from "../disclaimer.js";
 import { lineTotal, roomTotal, computeEstimateTotals } from "./totals.js";
 
@@ -8,39 +8,6 @@ const PAGE_WIDTH = 612; // US Letter, pt
 const PAGE_HEIGHT = 792;
 const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
 const FOOTER_RESERVE = 46;
-const LOGO_MAX_WIDTH = 120; // pt — keeps it a header mark, not the page
-const LOGO_MAX_HEIGHT = 54;
-
-// Turns the user's stored logo into pixel data jsPDF can embed, same
-// signed-URL-> <img> -> canvas re-encode technique as letters/photoEmbed.js.
-// Returns null on any failure (no logo set, revoked URL, a format the
-// browser can't decode) — a missing logo must never block the export.
-async function loadEmbeddableLogo(logoPath) {
-  if (!logoPath) return null;
-  try {
-    const url = await getLogoSignedUrl(logoPath);
-    const img = await new Promise((resolve, reject) => {
-      const el = new Image();
-      el.crossOrigin = "anonymous";
-      el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error("Could not load logo"));
-      el.src = url;
-    });
-
-    const scale = Math.min(1, LOGO_MAX_WIDTH / img.naturalWidth, LOGO_MAX_HEIGHT / img.naturalHeight);
-    const width = Math.round(img.naturalWidth * scale);
-    const height = Math.round(img.naturalHeight * scale);
-
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-    canvas.getContext("2d").drawImage(img, 0, 0, width, height);
-
-    return { dataUrl: canvas.toDataURL("image/png"), width, height };
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Builds the Remodel estimate PDF and returns the jsPDF document. Caller

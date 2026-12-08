@@ -1,6 +1,7 @@
 import { formatCurrency } from "../format.js";
 import { buildLetterParagraphs } from "./templates.js";
 import { VAULT_DISCLAIMER } from "../disclaimer.js";
+import { loadEmbeddableLogo } from "../pdfLogo.js";
 
 const MARGIN = 54; // 0.75in
 const PAGE_WIDTH = 612; // US Letter, pt
@@ -27,10 +28,22 @@ const PHOTO_PRINT_WIDTH = 180;
  * matching `claimItemId` for its photos to be found; omit the whole param
  * (or leave an item's id unmatched) and that item simply prints with no
  * photos, same as before this feature existed.
+ *
+ * logoPath: the signed-in user's profiles.logo_path, if set (same field
+ * the Remodel estimate PDF embeds) — this letter is sent to a carrier/
+ * adjuster on the CONTRACTOR's own letterhead, never Beeyond Vault's, so
+ * a missing logo just means no image, not a fallback brand mark.
  */
-export async function generateLetterPdf({ templateKey, fields, itemRows, photosByClaimItemId = {} }) {
+export async function generateLetterPdf({
+  templateKey,
+  fields,
+  itemRows,
+  photosByClaimItemId = {},
+  logoPath = null,
+}) {
   const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ unit: "pt", format: "letter" });
+  const logo = await loadEmbeddableLogo(logoPath);
   let y = MARGIN;
 
   function ensureSpace(needed) {
@@ -53,10 +66,16 @@ export async function generateLetterPdf({ templateKey, fields, itemRows, photosB
     }
   }
 
-  // --- Company block (top-left) + date (top-right) ------------------------
+  // --- Logo (if any, top-left) + company block + date (top-right) --------
+  const headerLeft = logo ? MARGIN + logo.width + 14 : MARGIN;
+  const headerTop = y;
+  if (logo) {
+    doc.addImage(logo.dataUrl, "PNG", MARGIN, y, logo.width, logo.height);
+  }
+
   doc.setFont("helvetica", "bold");
   doc.setFontSize(14);
-  doc.text(fields.companyName || "Your Company", MARGIN, y);
+  doc.text(fields.companyName || "Your Company", headerLeft, y);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
   doc.text(fields.letterDate || "", PAGE_WIDTH - MARGIN, y, { align: "right" });
@@ -67,9 +86,10 @@ export async function generateLetterPdf({ templateKey, fields, itemRows, photosB
   );
   doc.setFontSize(10);
   for (const line of companyLines) {
-    doc.text(line, MARGIN, y);
+    doc.text(line, headerLeft, y);
     y += 13;
   }
+  y = Math.max(y, headerTop + (logo?.height || 0) + 14);
 
   // --- To / Re block --------------------------------------------------------
   paragraph(

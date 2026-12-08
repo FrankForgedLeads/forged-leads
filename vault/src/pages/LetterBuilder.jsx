@@ -116,6 +116,7 @@ export default function LetterBuilder() {
         fields: { ...fields, total },
         itemRows,
         photosByClaimItemId: embeddablePhotosByClaimItemId,
+        logoPath: profile?.logo_path,
       });
       const claimLabel = claim.claim_number || claim.insured_name || "claim";
       const templateLabel = LETTER_TEMPLATES.find((t) => t.key === templateKey)?.name ?? templateKey;
