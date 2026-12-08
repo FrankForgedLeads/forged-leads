@@ -334,7 +334,7 @@ values
 -- ---------------------------------------------------------------------------
 ('code_upgrades', 'Ordinance & Law coverage upgrade', 'Cost to bring the damaged structure up to current code, beyond like-kind-and-quality repair.',
   'Current Florida Building Code often requires more than a like-kind repair (e.g., full roof system replacement instead of a partial). This gap is an Ordinance & Law cost, not a discretionary upgrade.',
-  'CU ORDLAW', 'FBC 2020 (current edition); local ordinance', 10.00, 25.00, '% of RCV', 'Coverage and application vary by policy — verify Ordinance & Law limits'),
+  'CU ORDLAW', 'FBC, 8th Edition (2023); 9th Edition (2026) effective 12/31/2026', 10.00, 25.00, '% of RCV', 'Coverage and application vary by policy — verify Ordinance & Law limits'),
 
 ('code_upgrades', 'HVHZ compliance upgrade', 'Additional cost to meet High Velocity Hurricane Zone requirements.',
   'Properties in HVHZ counties (Miami-Dade, Broward) face stricter code requirements than the rest of the state — sealed deck, enhanced fastening, product approvals — that a non-HVHZ estimate template will miss.',
@@ -342,8 +342,93 @@ values
 
 ('code_upgrades', 'Miami-Dade NOA product approval documentation', 'Sourcing and documenting Miami-Dade Notice of Acceptance (NOA) compliant products.',
   'HVHZ jurisdictions require installed products to carry a current Miami-Dade NOA or FL product approval. Specifying and documenting compliant products is real scoping work, and substitutions without it can fail inspection.',
-  'CU NOA', 'Miami-Dade County Product Control; FBC Chapter 16A', 250.00, 750.00, 'job', 'Miami-Dade and Broward County (HVHZ)');
+  'CU NOA', 'Miami-Dade County Product Control; FBC Chapter 16A', 250.00, 750.00, 'job', 'Miami-Dade and Broward County (HVHZ)'),
+
+('code_upgrades', 'FBC 9th Edition (2026) code-compliance upgrade', 'Additional scope required to bring reconstruction into compliance with the Florida Building Code, 9th Edition (2026).',
+  'The 9th Edition FBC takes effect 12/31/2026. Any claim where reconstruction completes on or after that date must comply with the new edition, not the 8th Edition (2023) the original estimate may have been written under — a real, time-sensitive Ordinance & Law gap for claims currently in progress.',
+  'CU FBC9', 'FBC, 9th Edition (2026), effective 12/31/2026', 10.00, 25.00, '% of RCV', 'Only applies to reconstruction completing on/after 12/31/2026 — verify against the claim''s actual repair timeline'),
+
+('code_upgrades', 'Hurricane strap / roof-to-wall connection upgrade', 'Upgraded hurricane straps or clips at the roof-to-wall connection, installed when re-roofing exposes the truss/rafter bearing.',
+  'When a re-roof exposes the truss-to-wall connection on an older home, current code requires the connection to meet today''s uplift-rating, not whatever (if anything) was installed originally. Frequently missing from roofing estimates entirely since it isn''t visible until tear-off.',
+  'CU STRAP', 'FBC R802.11 / R301.2.1.1 (wind uplift connections)', 18.00, 32.00, 'EA', 'Only applies where tear-off exposes the connection; verify against actual truss/rafter count'),
+
+-- ---------------------------------------------------------------------------
+-- ROOFING — tile and metal systems (added 2026-12; South Florida has
+-- substantial tile and metal roof stock that the original shingle-focused
+-- set didn't cover)
+-- ---------------------------------------------------------------------------
+('roofing', 'Concrete or clay roof tile, field tile (flat profile)', 'Remove and replace flat-profile concrete or clay field tile.',
+  'Tile roofs require a distinct tear-off and install process from shingles, priced per square with its own material and labor rates. Estimates sometimes default to shingle pricing on a tile roof.',
+  'RFG TILEF', 'FBC R905.3 (clay and concrete tile)', 450.00, 650.00, 'SQ', 'South Florida retail, materials + labor — verify current tile pricing before use'),
+
+('roofing', 'Tile roof underlayment system (self-adhered modified bitumen base sheet)', 'Self-adhered modified bitumen underlayment system beneath tile.',
+  'Tile roofing requires its own underlayment system distinct from the synthetic/felt underlayment used under shingles. Frequently priced using the shingle underlayment line instead.',
+  'RFG TILEU', 'FBC R905.3.2 (underlayment for tile roofing)', 110.00, 160.00, 'SQ', 'South Florida retail — verify current pricing before use'),
+
+('roofing', 'Standing seam / 5V-crimp metal roofing panel system', 'Remove and replace standing seam or 5V-crimp metal roof panels.',
+  'Metal roofing is priced and installed entirely differently from shingle or tile systems. Frequently missing its own line when an estimate template defaults to shingle pricing.',
+  'RFG METAL', 'FBC R905.10 (metal roof panels)', 950.00, 1450.00, 'SQ', 'South Florida retail, standing seam — verify current pricing before use'),
+
+-- ---------------------------------------------------------------------------
+-- EXTERIOR — additional siding and window items (added 2026-12)
+-- ---------------------------------------------------------------------------
+('exterior', 'Vinyl siding remove & replace', 'Remove and replace damaged vinyl siding panels.',
+  'Vinyl siding is a distinct material and labor line from stucco, priced per square foot of actual affected wall area.',
+  'EXT VINYL', 'FBC R703 (exterior wall coverings)', 4.50, 7.50, 'SF', 'Verify current pricing before use'),
+
+('exterior', 'Fiber cement lap siding remove & replace (e.g. HardiePlank)', 'Remove and replace damaged fiber-cement lap siding.',
+  'Fiber-cement siding has its own manufacturer install specs and is materially more labor-intensive than vinyl — shouldn''t be priced off a vinyl siding line.',
+  'EXT FIBERC', 'FBC R703.10.1; manufacturer install specs', 7.00, 11.00, 'SF', 'Verify current pricing before use'),
+
+('exterior', 'Impact-rated window remove & replace', 'Remove and replace a window with a new impact-rated unit.',
+  'In wind-borne debris regions, a replacement window must meet current impact/pressure requirements, not just match the original non-impact unit. A major cost gap when the original estimate assumes like-kind replacement.',
+  'EXT WINDOW', 'FBC R301.2.1.2 (wind-borne debris protection)', 650.00, 1200.00, 'EA', 'Price varies enormously by size/type — verify per-opening before use; wind-borne debris region only'),
+
+-- ---------------------------------------------------------------------------
+-- INTERIOR — additional finish items (added 2026-12)
+-- ---------------------------------------------------------------------------
+('interior', 'Popcorn/acoustic ceiling texture removal & smooth finish', 'Scrape acoustic ("popcorn") texture and skim-coat to a smooth finish.',
+  'A distinct labor line from a standard texture match — scraping, skim coat, and often a full repaint. Homes built before 1980 may need asbestos testing before disturbing this material; that testing is a separate cost, not included here.',
+  'INT POPCORN', NULL, 1.75, 2.75, 'SF', 'Pre-1980 construction: confirm asbestos testing is scoped separately before disturbing'),
+
+('interior', 'Crown molding remove & replace', 'Remove and replace damaged crown molding.',
+  'A distinct trim line from baseboard, often skipped when baseboard is itemized but crown isn''t, even when both were affected.',
+  'INT CROWN', NULL, 4.50, 7.00, 'LF', NULL),
+
+('interior', 'Closet shelving system remove & replace (wire or wood)', 'Remove and replace wire or wood closet shelving and rod.',
+  'Frequently omitted entirely when a closet''s walls/flooring are being repaired, even though the shelving has to come out to do that work and rarely survives reinstallation undamaged.',
+  'INT CLOSET', NULL, 8.00, 14.00, 'LF', NULL),
+
+-- ---------------------------------------------------------------------------
+-- WATER MITIGATION — additional item (added 2026-12)
+-- ---------------------------------------------------------------------------
+('water_mitigation', 'Deodorization / odor control treatment', 'Application of odor-counteractant or thermal fogging treatment post-extraction.',
+  'A standard IICRC S500 step on losses with any standing-water or microbial odor, and a real, separately billable treatment distinct from the antimicrobial application line.',
+  'WTR ODOR', 'IICRC S500', 0.30, 0.55, 'SF', NULL),
+
+-- ---------------------------------------------------------------------------
+-- GENERAL CONDITIONS — additional items (added 2026-12)
+-- ---------------------------------------------------------------------------
+('general_conditions', 'Matching of undamaged adjoining materials (uniform appearance)', 'Cost to repair/replace undamaged adjoining material so the finished work has a reasonably uniform appearance.',
+  'Florida law requires repairs to produce a reasonably uniform appearance where a replaced item doesn''t match adjoining undamaged material in quality, color, or size — this is a real, statute-backed cost, not a discretionary upgrade. Note: many Florida homeowners policies now carry an OIR-approved matching-limit endorsement that caps this, and the statute applies to homeowners policies, not commercial — verify the specific policy before relying on this.',
+  'GC MATCH', 'Fla. Stat. 626.9744', 5.00, 15.00, '% of RCV', 'Subject to policy-specific matching-limit endorsements — verify against the actual policy'),
+
+('general_conditions', 'Engineering / structural assessment report', 'Licensed professional engineer''s written structural assessment report.',
+  'A real, billable professional service when structural damage (roof framing, foundation, load-bearing walls) needs documentation beyond what a contractor can certify.',
+  'GC ENG', NULL, 450.00, 1200.00, 'job', NULL),
+
+('general_conditions', 'Permit expediting fee', 'Expedited permit processing/sourcing fee.',
+  'A real, separately billable cost in jurisdictions that charge for expedited plan review, distinct from the permit fee itself.',
+  'GC PERMEXP', NULL, 150.00, 400.00, 'job', 'Fee varies by municipality');
 
 -- ============================================================================
--- End of seed data. 74 items loaded.
+-- End of seed data. 92 items loaded: 77 original + 15 new rows added 2026-12
+-- (2 code_upgrades, 3 roofing, 3 exterior, 3 interior, 1 water mitigation,
+-- 3 general_conditions), plus a text-only citation fix to the original
+-- Ordinance & Law row (not a new row). The 15 new rows were sourced via web
+-- research (DCA/FBC primary sources, Fla. Stat. text) — NONE have a
+-- last_verified_date set, so they show "Not yet verified" in /admin/items
+-- until a human confirms them, same as every other draft item in this file.
+-- Dollar ranges are researched estimates, not a proprietary price-list pull —
+-- treat them the same as this file's original disclaimer already does.
 -- ============================================================================

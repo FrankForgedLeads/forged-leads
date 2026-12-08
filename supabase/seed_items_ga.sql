@@ -14,11 +14,14 @@
 -- What is NOT verified: whether Georgia's own state amendments changed
 -- any of these specific roofing subsections (DCA publishes a Georgia
 -- amendments document separately from the base IRC — not read here),
--- whether Georgia has any coastal wind-borne debris region comparable to
--- Florida/South Carolina's (not researched — do not assume one exists;
--- no such item is included below for that reason), and every dollar
--- range (carried over from the Florida set's structure, NOT researched
--- for Georgia pricing).
+-- and every dollar range (carried over from the Florida set's structure,
+-- NOT researched for Georgia pricing).
+--
+-- UPDATED 2026-12: re-checked the adoption facts above directly against
+-- dca.georgia.gov (still correct) and specifically researched whether
+-- Georgia has a coastal wind-borne debris region comparable to Florida's
+-- HVHZ — see the end-of-file note for what was found (inconclusive for
+-- site-built construction) and why no such item is included below.
 -- ============================================================================
 
 insert into public.items
@@ -96,19 +99,56 @@ values
 
 ('GA', 'roofing', 'Roofing permit fee', 'Municipal building permit for the re-roof.',
   'A permit is required for every re-roof under the code''s permitting chapter. The fee is a real, billable cost and is often left off or underestimated relative to the actual municipality''s fee schedule.',
-  'RFG PERMIT', '2024 IRC R105 (permits), with Georgia amendments', 150.00, 500.00, 'job', 'Fee varies by municipality — this range is a placeholder, not researched against any specific GA jurisdiction');
+  'RFG PERMIT', '2024 IRC R105 (permits), with Georgia amendments', 150.00, 500.00, 'job', 'Fee varies by municipality — this range is a placeholder, not researched against any specific GA jurisdiction'),
 
 -- ============================================================================
--- End of Georgia seed data. 17 items loaded, all state = 'GA'.
+-- CODE UPGRADES (added 2026-12, after re-confirming the adoption facts
+-- below directly against Georgia DCA's own published notices)
+-- ----------------------------------------------------------------------------
+-- RE-VERIFIED 2026-12 against dca.georgia.gov directly: the Board of
+-- Community Affairs adopted the 2024 ICC codes (IRC + IBC, with Georgia
+-- Amendments) under O.C.G.A. §8-2-23, effective January 1, 2026 — this
+-- file's original header claim checks out. Because that switch happened
+-- less than a year ago, it's a live, current Ordinance & Law argument on
+-- any Georgia claim being reconstructed today: repairs still have to meet
+-- the new 2024-cycle code, not whatever the home was originally built to.
+-- ============================================================================
+('GA', 'code_upgrades', 'Ordinance & Law coverage upgrade', 'Cost to bring the damaged structure up to current code, beyond like-kind-and-quality repair.',
+  'Georgia''s 2024 IRC/IBC (with Georgia Amendments) took effect January 1, 2026 and often requires more than a like-kind repair. This gap is an Ordinance & Law cost, not a discretionary upgrade.',
+  'CU ORDLAW', '2024 IRC/IBC with Georgia Amendments, effective 1/1/2026 (O.C.G.A. §8-2-23)', 10.00, 25.00, '% of RCV', 'Placeholder pricing carried from the Florida set — verify against actual Georgia figures; coverage varies by policy');
+
+-- ============================================================================
+-- End of Georgia seed data. 18 items loaded, all state = 'GA'.
 --
--- Deliberately NOT included: a Code-Upgrades/wind-borne-debris item like
--- Florida's HVHZ or South Carolina's wind-borne debris region item.
--- Whether Georgia's coastal counties (Savannah/Chatham County area) have a
--- comparable wind-borne debris region under the 2024 IRC with Georgia
--- amendments was not researched — do not add one without checking DCA's
--- own Georgia amendments document first.
+-- Deliberately NOT included, after actually researching each one (2026-12):
+--   - A mold-licensing item like Florida's Fla. Stat. 468 Part XVI citation.
+--     Checked: Georgia has no equivalent state mold assessor/remediator
+--     licensing statute. Georgia Vault customers get the existing,
+--     state-agnostic IICRC S520-based mold items instead (they already
+--     apply here — see the "universal items" note below).
+--   - A Code-Upgrades/wind-borne-debris item like Florida's HVHZ or South
+--     Carolina's wind-borne debris region item. Checked DCA's published
+--     wind-zone material: Georgia's Office of Insurance and Safety Fire
+--     Commissioner maps 6 coastal counties (Chatham, Bryan, Liberty,
+--     McIntosh, Glynn, Camden) into a higher wind zone for MANUFACTURED
+--     housing specifically — that is not the same thing as a wind-borne
+--     debris region for site-built construction, and no official DCA
+--     document confirming a site-built equivalent was found. Do not add
+--     one without a direct, confirmed citation to DCA's adopted wind-borne
+--     debris map for the 2024 IRC/IBC cycle.
+--   - A Miami-Dade NOA equivalent. Georgia has no comparable county-level
+--     product-approval authority — nothing to cite.
 --
--- NEXT STEPS, same as South Carolina: verify every citation and price
--- against the actual adopted code text and Georgia amendments, then add
--- 'GA' to vault/src/lib/states.js's SUPPORTED_STATES.
+-- IMPORTANT — why this file only needs 18 rows, not 77: most of Florida's
+-- items (all of water_mitigation, most of mold, all of interior, all of
+-- general_conditions, most of exterior) cite national standards (IICRC,
+-- OSHA) or no code at all, so their `state` column is NULL — meaning they
+-- already apply to every state, Georgia included, with no GA-specific copy
+-- needed. This file exists only for the items that are genuinely tied to a
+-- Florida-specific statute or code chapter, where a different state needs
+-- its own citation instead.
+--
+-- NEXT STEPS: verify every price range against actual Georgia figures (the
+-- citations themselves are sourced from DCA's own published notices), then
+-- add 'GA' to vault/src/lib/states.js's SUPPORTED_STATES.
 -- ============================================================================
