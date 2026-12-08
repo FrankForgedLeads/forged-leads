@@ -18,7 +18,15 @@ import Anthropic from "@anthropic-ai/sdk";
 // ============================================================================
 
 const DEFAULT_MODEL = process.env.ESTIMATE_ANALYSIS_MODEL || "claude-haiku-4-5";
-const MAX_OUTPUT_TOKENS = 4096;
+// Raised from 4096: a Florida claim's knowledge-base list alone is now ~90
+// items (and grows over time as the Vault catalog does), so a review with
+// many genuine findings can produce a large findings array. A response
+// that hits the old, smaller ceiling got cut off mid-JSON object — the
+// model wasn't wrong, it just ran out of room — which surfaced to the
+// contractor as an opaque "Analysis model returned invalid JSON" with no
+// way to tell a real formatting slip from a truncated-for-size response.
+// See the stop_reason check below, which now tells those two apart.
+const MAX_OUTPUT_TOKENS = 8192;
 
 // Every rule here maps directly to a "never" in the product spec. Keep this
 // list in sync with that spec if it changes — this prompt is the actual
@@ -157,15 +165,30 @@ export async function analyzeEstimate({ projectInfo, estimateText, documentFiles
     { timeout: 180_000, maxRetries: 0 },
   );
 
+  // A response cut off by the output-token ceiling is a distinct,
+  // diagnosable failure — not a model formatting mistake — and deserves
+  // its own error message rather than falling through to the generic
+  // "invalid JSON" below (which it would otherwise do anyway, since a
+  // truncated response usually ends mid-object and never parses).
+  if (response.stop_reason === "max_tokens") {
+    throw new Error(
+      "Analysis response was cut off because it ran out of output space — try again; if this keeps happening, try reviewing with fewer attached documents or a shorter estimate.",
+    );
+  }
+
   const textBlock = response.content.find((b) => b.type === "text");
   if (!textBlock) throw new Error("Analysis model returned no text content");
 
   let parsed;
   try {
-    // Models occasionally wrap JSON in a fence despite instructions not to
-    // — strip one if present rather than failing on an otherwise-good
-    // response.
-    const cleaned = textBlock.text.trim().replace(/^```(?:json)?\n?/, "").replace(/\n?```$/, "");
+    // Models occasionally wrap JSON in a fence, or add a stray sentence
+    // before/after it, despite instructions not to — strip a fence if
+    // present, and failing that, fall back to the first-'{'-to-last-'}'
+    // slice of the text, rather than failing on an otherwise-good response.
+    const stripped = textBlock.text.trim().replace(/^```(?:json)?\n?/, "").replace(/\n?```$/, "");
+    const start = stripped.indexOf("{");
+    const end = stripped.lastIndexOf("}");
+    const cleaned = start !== -1 && end > start ? stripped.slice(start, end + 1) : stripped;
     parsed = JSON.parse(cleaned);
   } catch {
     throw new Error("Analysis model returned invalid JSON");
