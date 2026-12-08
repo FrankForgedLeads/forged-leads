@@ -11,6 +11,11 @@ export const TEST_SUBSCRIPTION_ID = "sub_test123";
 
 export function makeDb() {
   return {
+    // Flips what the fake is_admin() RPC returns — see rpc() on the fake
+    // client below. A plain flag, not a real admins-table lookup, since
+    // that table's real behavior (email-keyed, checked via auth.jwt()) is
+    // Postgres-side and verified by reading migration.sql instead.
+    isAdmin: false,
     profiles: new Map([
       [
         TEST_USER_ID,
@@ -106,6 +111,13 @@ export function makeFakeClient(db) {
 
   return {
     from: builder,
+    // Mirrors Supabase JS's .rpc(fnName) for the one Postgres function the
+    // Netlify functions actually call this way: is_admin(). See
+    // migration.sql for the real SECURITY DEFINER implementation.
+    rpc: async (fnName) => {
+      if (fnName === "is_admin") return { data: db.isAdmin ?? false, error: null };
+      throw new Error(`Fake client's .rpc() doesn't know "${fnName}"`);
+    },
     auth: {
       getUser: async () => ({ data: { user: { id: TEST_USER_ID, email: "test@example.com" } }, error: null }),
       // Used by delete-account.test.js. Simulates the real cascade just

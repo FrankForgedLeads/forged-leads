@@ -45,6 +45,18 @@ export default async (req) => {
 
   const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
 
+  // --- Admins (public.admins — same table AdminHome/admin-revenue.js check
+  // via is_admin()) get unmetered access: no subscription required, no
+  // one-free-review limit. This is for the account owner and any other
+  // admin to actually test the product without burning or faking billing
+  // state. Checked via the caller's own JWT so it resolves the same way
+  // every other is_admin() check in the app does. The daily rate limit
+  // below still applies even to admins — it's a cost-control ceiling, not
+  // part of the paywall, and 20/day (default) is generous enough that it
+  // should never actually get in the way of real testing.
+  const { data: isAdmin, error: adminCheckError } = await userClient.rpc("is_admin");
+  if (adminCheckError) return jsonResponse(500, { error: adminCheckError.message });
+
   // --- Enforce the paywall server-side -----------------------------------
   // RequireSubscription.jsx only gates client-side routing. Without a check
   // here, any signed-in account — subscribed or not — could call this
@@ -59,7 +71,7 @@ export default async (req) => {
   if (billingProfileError) return jsonResponse(500, { error: billingProfileError.message });
 
   const BILLABLE_STATUSES = ["trialing", "active"];
-  if (!BILLABLE_STATUSES.includes(billingProfile?.subscription_status)) {
+  if (!isAdmin && !BILLABLE_STATUSES.includes(billingProfile?.subscription_status)) {
     return jsonResponse(402, { error: "Subscribe to run an estimate review." });
   }
 
@@ -106,7 +118,7 @@ export default async (req) => {
   // for a given account. failRun() below releases it again on any failure,
   // so a review that fails never burns the entitlement.
   let reservedFreeReview = false;
-  if (billingProfile.subscription_status === "trialing") {
+  if (!isAdmin && billingProfile.subscription_status === "trialing") {
     // Duplicate-free-trial detection: the one-free-review-per-account rule
     // above doesn't stop someone from signing up again with a new email
     // and the same payment card. card_fingerprint identifies the physical

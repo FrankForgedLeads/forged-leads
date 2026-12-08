@@ -159,4 +159,27 @@ describe("review-analyze (fast path: paywall + free-review gate + handoff)", () 
     expect(res.status).toBe(400);
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("an admin isn't blocked by the paywall even with no subscription, and reservedFreeReview is false", async () => {
+    db.isAdmin = true;
+    db.profiles.get(TEST_USER_ID).subscription_status = null;
+    const { default: handler } = await import("../review-analyze.js");
+    const res = await handler(makeRequest({ claimId: TEST_CLAIM_ID }));
+    expect(res.status).toBe(200);
+    const sentBody = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(sentBody.reservedFreeReview).toBe(false);
+    // Never touched — an admin's free review isn't "spent" by using it.
+    expect(db.profiles.get(TEST_USER_ID).free_review_used_at).toBeNull();
+  });
+
+  it("an admin can keep running reviews after a regular account would have hit the free-review limit", async () => {
+    db.isAdmin = true;
+    const { default: handler } = await import("../review-analyze.js");
+    const first = await handler(makeRequest({ claimId: TEST_CLAIM_ID }));
+    expect(first.status).toBe(200);
+    fetchMock.mockClear();
+    const second = await handler(makeRequest({ claimId: TEST_CLAIM_ID }));
+    expect(second.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });
