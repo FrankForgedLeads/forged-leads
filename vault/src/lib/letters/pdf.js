@@ -1,5 +1,5 @@
 import { formatCurrency } from "../format.js";
-import { buildLetterParagraphs } from "./templates.js";
+import { buildLetterParagraphs, isClientFacingTemplate } from "./templates.js";
 import { VAULT_DISCLAIMER } from "../disclaimer.js";
 import { loadEmbeddableLogo } from "../pdfLogo.js";
 
@@ -107,25 +107,32 @@ export async function generateLetterPdf({
   y = Math.max(y, headerTop + (logo?.height || 0) + 14);
 
   // --- To / Re block --------------------------------------------------------
+  // A carrier letter's "To" line is the carrier + adjuster; a client
+  // proposal's is just the client's own name — there's no organization or
+  // "Attn:" line to a person.
+  const clientFacing = isClientFacingTemplate(templateKey);
   paragraph(
-    [fields.carrier, fields.adjusterName ? `Attn: ${fields.adjusterName}` : null]
-      .filter(Boolean)
-      .join("\n"),
+    clientFacing
+      ? fields.insuredName || ""
+      : [fields.carrier, fields.adjusterName ? `Attn: ${fields.adjusterName}` : null].filter(Boolean).join("\n"),
     { gapBefore: 18, bold: true },
   );
 
-  const reParts = [
-    fields.claimNumber ? `Claim #${fields.claimNumber}` : null,
-    fields.insuredName ? `Insured: ${fields.insuredName}` : null,
-    fields.propertyAddress ? `Property: ${fields.propertyAddress}` : null,
-    fields.dateOfLoss ? `Date of Loss: ${fields.dateOfLoss}` : null,
-  ].filter(Boolean);
+  const reParts = clientFacing
+    ? [fields.propertyAddress ? `Property: ${fields.propertyAddress}` : null].filter(Boolean)
+    : [
+        fields.claimNumber ? `Claim #${fields.claimNumber}` : null,
+        fields.insuredName ? `Insured: ${fields.insuredName}` : null,
+        fields.propertyAddress ? `Property: ${fields.propertyAddress}` : null,
+        fields.dateOfLoss ? `Date of Loss: ${fields.dateOfLoss}` : null,
+      ].filter(Boolean);
   if (reParts.length) {
     paragraph(`Re: ${reParts.join(" · ")}`, { gapBefore: 10 });
   }
 
   // --- Salutation + body ------------------------------------------------
-  paragraph(fields.adjusterName ? `Dear ${fields.adjusterName},` : "To Whom It May Concern,", {
+  const salutationName = clientFacing ? fields.insuredName : fields.adjusterName;
+  paragraph(salutationName ? `Dear ${salutationName},` : "To Whom It May Concern,", {
     gapBefore: 20,
   });
 

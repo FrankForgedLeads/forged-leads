@@ -2,13 +2,20 @@ import { formatCurrency } from "../format.js";
 
 // ============================================================================
 // Legal guardrail (non-negotiable, see product spec):
-// Every letter is written FROM the contractor TO the carrier, about the
-// CONTRACTOR'S OWN scope of work and pricing. Never "on behalf of the
-// insured." Never argue coverage or policy language. "Our scope of work
-// requires X per FBC Y, priced at Z" — fine. "The insured is owed" — not
-// fine. Every template ends with a line inviting the adjuster to contact
-// the contractor to reconcile the estimate. Keep that framing if you edit
-// this file.
+// Every CARRIER letter (every template below except "proposal") is written
+// FROM the contractor TO the carrier, about the CONTRACTOR'S OWN scope of
+// work and pricing. Never "on behalf of the insured." Never argue coverage
+// or policy language. "Our scope of work requires X per FBC Y, priced at
+// Z" — fine. "The insured is owed" — not fine. Every carrier template ends
+// with a line inviting the adjuster to contact the contractor to reconcile
+// the estimate. Keep that framing if you edit those templates.
+//
+// "proposal" is the one exception: it's addressed to the contractor's own
+// CLIENT, not a carrier, so there's no adjuster/coverage framing to
+// preserve — it's an ordinary scope-of-work-and-pricing proposal. See
+// isClientFacingTemplate() below, which every caller (this file, pdf.js,
+// LetterPreview.jsx, LetterBuilder.jsx) uses to tell the two kinds apart
+// rather than re-checking the template key itself.
 // ============================================================================
 
 export const LETTER_TEMPLATES = [
@@ -27,10 +34,24 @@ export const LETTER_TEMPLATES = [
     name: "Response to partial approval",
     description: "Addresses items left out of a partial approval.",
   },
+  {
+    key: "proposal",
+    name: "Proposal to client",
+    description: "A scope-of-work and pricing proposal addressed directly to your client — no carrier involved.",
+  },
 ];
 
 export function letterTemplateName(key) {
   return LETTER_TEMPLATES.find((t) => t.key === key)?.name ?? key;
+}
+
+// Addressed to the contractor's own client, not an insurance carrier — the
+// one template where the recipient is a person's name (the insured/client)
+// rather than a carrier + adjuster, so the letterhead's "To" block,
+// salutation, and Re: line all need a different shape. See the guardrail
+// comment above.
+export function isClientFacingTemplate(key) {
+  return key === "proposal";
 }
 
 /**
@@ -53,6 +74,20 @@ export function buildLetterParagraphs(templateKey, fields) {
       ],
       afterItems: [`These items bring the total cost of our scope of work to ${total}.`],
       closing: [contactLine, "We appreciate your prompt attention to this matter."],
+    };
+  }
+
+  if (templateKey === "proposal") {
+    const clientContact = contact
+      ? `Please contact us at ${contact} with any questions or to schedule this work.`
+      : "Please contact us with any questions or to schedule this work.";
+    return {
+      opening: [
+        "We are pleased to present our proposal for the work described below at the above-referenced property.",
+        "Our itemized scope of work and pricing, based on current South Florida market rates, are below:",
+      ],
+      afterItems: [`The total cost of this proposed scope of work is ${total}.`],
+      closing: [clientContact, "Thank you for the opportunity to provide this proposal."],
     };
   }
 

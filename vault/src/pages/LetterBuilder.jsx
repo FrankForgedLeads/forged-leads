@@ -5,7 +5,7 @@ import { fetchClaimItems } from "../lib/api/claimItems.js";
 import { createLetterRecord } from "../lib/api/letters.js";
 import { fetchPhotosForClaimItems } from "../lib/api/claimItemPhotos.js";
 import { useAuth } from "../lib/AuthContext.jsx";
-import { LETTER_TEMPLATES } from "../lib/letters/templates.js";
+import { LETTER_TEMPLATES, isClientFacingTemplate } from "../lib/letters/templates.js";
 import { generateLetterPdf } from "../lib/letters/pdf.js";
 import { loadPhotosForPdf } from "../lib/letters/photoEmbed.js";
 import { unitAmount, lineTotal, claimTotal } from "../lib/claimMath.js";
@@ -81,6 +81,7 @@ export default function LetterBuilder() {
   );
 
   const total = useMemo(() => claimTotal(rows), [rows]);
+  const clientFacing = isClientFacingTemplate(templateKey);
 
   function chooseTemplate(key) {
     setTemplateKey(key);
@@ -200,28 +201,36 @@ export default function LetterBuilder() {
             </Card>
 
             <Card>
-              <h2 className="font-bold text-white">Recipient &amp; claim reference</h2>
+              <h2 className="font-bold text-white">
+                {clientFacing ? "Recipient" : "Recipient & claim reference"}
+              </h2>
               <div className="mt-4 space-y-4">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Carrier">
-                    <Input value={fields.carrier} onChange={set("carrier")} />
+                {!clientFacing && (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label="Carrier">
+                      <Input value={fields.carrier} onChange={set("carrier")} />
+                    </Field>
+                    <Field label="Adjuster name">
+                      <Input value={fields.adjusterName} onChange={set("adjusterName")} />
+                    </Field>
+                  </div>
+                )}
+                {!clientFacing && (
+                  <Field label="Claim number">
+                    <Input value={fields.claimNumber} onChange={set("claimNumber")} />
                   </Field>
-                  <Field label="Adjuster name">
-                    <Input value={fields.adjusterName} onChange={set("adjusterName")} />
-                  </Field>
-                </div>
-                <Field label="Claim number">
-                  <Input value={fields.claimNumber} onChange={set("claimNumber")} />
-                </Field>
-                <Field label="Insured name">
+                )}
+                <Field label={clientFacing ? "Client name" : "Insured name"}>
                   <Input value={fields.insuredName} onChange={set("insuredName")} />
                 </Field>
                 <Field label="Property address">
                   <Input value={fields.propertyAddress} onChange={set("propertyAddress")} />
                 </Field>
-                <Field label="Date of loss">
-                  <Input value={fields.dateOfLoss} onChange={set("dateOfLoss")} />
-                </Field>
+                {!clientFacing && (
+                  <Field label="Date of loss">
+                    <Input value={fields.dateOfLoss} onChange={set("dateOfLoss")} />
+                  </Field>
+                )}
               </div>
             </Card>
 

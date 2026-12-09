@@ -1,9 +1,11 @@
-import { buildLetterParagraphs } from "../../lib/letters/templates.js";
+import { buildLetterParagraphs, isClientFacingTemplate } from "../../lib/letters/templates.js";
 import { formatCurrency } from "../../lib/format.js";
 import { VAULT_DISCLAIMER } from "../../lib/disclaimer.js";
 
 export default function LetterPreview({ templateKey, fields, itemRows, total }) {
   const { opening, afterItems, closing } = buildLetterParagraphs(templateKey, { ...fields, total });
+  const clientFacing = isClientFacingTemplate(templateKey);
+  const salutationName = clientFacing ? fields.insuredName : fields.adjusterName;
 
   return (
     <div className="rounded-2xl bg-[#f5f2ea] p-6 text-[#1a1a1a] shadow-2xl sm:p-10">
@@ -17,34 +19,42 @@ export default function LetterPreview({ templateKey, fields, itemRows, total }) 
         <p className="text-sm text-black/60">{fields.letterDate}</p>
       </div>
 
-      {(fields.carrier || fields.adjusterName) && (
-        <p className="mt-6 text-sm font-bold">
-          {fields.carrier}
-          {fields.adjusterName && (
-            <>
-              <br />
-              Attn: {fields.adjusterName}
-            </>
-          )}
-        </p>
+      {clientFacing ? (
+        fields.insuredName && <p className="mt-6 text-sm font-bold">{fields.insuredName}</p>
+      ) : (
+        (fields.carrier || fields.adjusterName) && (
+          <p className="mt-6 text-sm font-bold">
+            {fields.carrier}
+            {fields.adjusterName && (
+              <>
+                <br />
+                Attn: {fields.adjusterName}
+              </>
+            )}
+          </p>
+        )
       )}
 
-      {(fields.claimNumber || fields.insuredName || fields.propertyAddress || fields.dateOfLoss) && (
-        <p className="mt-3 text-sm">
-          Re:{" "}
-          {[
-            fields.claimNumber && `Claim #${fields.claimNumber}`,
-            fields.insuredName && `Insured: ${fields.insuredName}`,
-            fields.propertyAddress && `Property: ${fields.propertyAddress}`,
-            fields.dateOfLoss && `Date of Loss: ${fields.dateOfLoss}`,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
-      )}
+      {clientFacing
+        ? fields.propertyAddress && (
+            <p className="mt-3 text-sm">Re: Property: {fields.propertyAddress}</p>
+          )
+        : (fields.claimNumber || fields.insuredName || fields.propertyAddress || fields.dateOfLoss) && (
+            <p className="mt-3 text-sm">
+              Re:{" "}
+              {[
+                fields.claimNumber && `Claim #${fields.claimNumber}`,
+                fields.insuredName && `Insured: ${fields.insuredName}`,
+                fields.propertyAddress && `Property: ${fields.propertyAddress}`,
+                fields.dateOfLoss && `Date of Loss: ${fields.dateOfLoss}`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          )}
 
       <p className="mt-6 text-sm">
-        {fields.adjusterName ? `Dear ${fields.adjusterName},` : "To Whom It May Concern,"}
+        {salutationName ? `Dear ${salutationName},` : "To Whom It May Concern,"}
       </p>
 
       {opening.map((p) => (
