@@ -95,6 +95,51 @@ describe("analyzeEstimate", () => {
     await expect(analyzeEstimate(baseArgs)).rejects.toThrow("Analysis model returned invalid JSON");
   });
 
+  it("splits a large knowledge-base list into batches, calling the model once per batch and merging findings", async () => {
+    const { analyzeEstimate } = await import("../estimateAnalysisService.js");
+    // 30 items with 1 item/batch cap of 25 forces exactly 2 batches — see
+    // ITEMS_PER_BATCH in the service itself.
+    const manyItems = Array.from({ length: 30 }, (_, i) => ({ id: `item-${i}`, title: `Item ${i}` }));
+
+    createMock.mockResolvedValueOnce(
+      textResponse(
+        JSON.stringify({
+          findings: [
+            { item_id: "item-0", title: "Item 0", scope_status: "not_found_in_estimate", reason: "Batch 1 finding." },
+          ],
+        }),
+      ),
+    );
+    createMock.mockResolvedValueOnce(
+      textResponse(
+        JSON.stringify({
+          findings: [
+            { item_id: "item-29", title: "Item 29", scope_status: "not_found_in_estimate", reason: "Batch 2 finding." },
+          ],
+        }),
+      ),
+    );
+
+    const result = await analyzeEstimate({ ...baseArgs, vaultItems: manyItems });
+    expect(createMock).toHaveBeenCalledTimes(2);
+    expect(result.findings.map((f) => f.item_id).sort()).toEqual(["item-0", "item-29"]);
+    // Each batch's real usage gets summed, not dropped or overwritten.
+    expect(result.usage.input_tokens).toBe(200);
+    expect(result.usage.output_tokens).toBe(100);
+  });
+
+  it("a max_tokens cutoff on just one batch still fails the whole review, not a partial result", async () => {
+    const { analyzeEstimate } = await import("../estimateAnalysisService.js");
+    const manyItems = Array.from({ length: 30 }, (_, i) => ({ id: `item-${i}`, title: `Item ${i}` }));
+
+    createMock.mockResolvedValueOnce(textResponse('{"findings": []}'));
+    createMock.mockResolvedValueOnce(
+      textResponse('{"findings": [{"item_id": "item-29"', { stop_reason: "max_tokens" }),
+    );
+
+    await expect(analyzeEstimate({ ...baseArgs, vaultItems: manyItems })).rejects.toThrow(/ran out of output space/);
+  });
+
   it("drops a finding referencing an item_id outside the knowledge base list rather than passing it through", async () => {
     const { analyzeEstimate } = await import("../estimateAnalysisService.js");
     createMock.mockResolvedValueOnce(

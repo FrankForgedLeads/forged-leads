@@ -18,15 +18,17 @@ import Anthropic from "@anthropic-ai/sdk";
 // ============================================================================
 
 const DEFAULT_MODEL = process.env.ESTIMATE_ANALYSIS_MODEL || "claude-haiku-4-5";
-// Raised from 4096: a Florida claim's knowledge-base list alone is now ~90
-// items (and grows over time as the Vault catalog does), so a review with
-// many genuine findings can produce a large findings array. A response
-// that hits the old, smaller ceiling got cut off mid-JSON object — the
-// model wasn't wrong, it just ran out of room — which surfaced to the
-// contractor as an opaque "Analysis model returned invalid JSON" with no
-// way to tell a real formatting slip from a truncated-for-size response.
-// See the stop_reason check below, which now tells those two apart.
 const MAX_OUTPUT_TOKENS = 8192;
+// Each call's knowledge-base list is capped at this many items — see
+// ITEMS_PER_BATCH below and analyzeEstimate's batching. Raising
+// MAX_OUTPUT_TOKENS alone isn't a durable fix for a growing catalog: the
+// Vault started at 77 Florida items, is ~90 as of this comment, and will
+// keep growing (more states, more items per state) — a single request
+// asking the model to evaluate the WHOLE catalog in one completion will
+// eventually hit any fixed ceiling again, however generous. Splitting the
+// catalog into fixed-size batches keeps each individual response bounded
+// regardless of how large the catalog grows.
+const ITEMS_PER_BATCH = 25;
 
 // Every rule here maps directly to a "never" in the product spec. Keep this
 // list in sync with that spec if it changes — this prompt is the actual
@@ -127,20 +129,12 @@ function coerceFinding(raw, validItemIds) {
 }
 
 /**
- * The one function the rest of the app calls. Returns structured findings
- * — never free-form text the UI would have to interpret — or throws, which
- * the caller (review-analyze.js) turns into a failed analysis_runs row and
- * a "we couldn't complete this review, your files are safe" response.
- * Never returns partial/fabricated results on a parse failure.
+ * Runs one Claude call against a single batch of knowledge-base items and
+ * returns its raw (not yet coerced/validated) findings plus usage. Thrown
+ * errors are the same two distinguishable cases analyzeEstimate always
+ * surfaced: a max_tokens cutoff, or genuinely unparseable JSON.
  */
-export async function analyzeEstimate({ projectInfo, estimateText, documentFiles, vaultItems }) {
-  if (!process.env.ANTHROPIC_API_KEY) {
-    throw new Error("ANTHROPIC_API_KEY is not configured");
-  }
-
-  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-  const validItemIds = new Set(vaultItems.map((i) => i.id));
-
+async function callModelForBatch(client, { projectInfo, estimateText, documentFiles, vaultItems }) {
   // This call now runs inside review-analyze-background.js, a Netlify
   // Background Function with up to 15 minutes to work — not a regular
   // synchronous Function, which (along with the AWS API Gateway in front
@@ -169,7 +163,11 @@ export async function analyzeEstimate({ projectInfo, estimateText, documentFiles
   // diagnosable failure — not a model formatting mistake — and deserves
   // its own error message rather than falling through to the generic
   // "invalid JSON" below (which it would otherwise do anyway, since a
-  // truncated response usually ends mid-object and never parses).
+  // truncated response usually ends mid-object and never parses). With
+  // batching, this now means an unusually verbose response to a SINGLE
+  // batch of ITEMS_PER_BATCH items — a real anomaly (e.g. an extremely
+  // long estimate or an unusual number of genuine findings in one batch),
+  // not just "the catalog grew."
   if (response.stop_reason === "max_tokens") {
     throw new Error(
       "Analysis response was cut off because it ran out of output space — try again; if this keeps happening, try reviewing with fewer attached documents or a shorter estimate.",
@@ -194,16 +192,70 @@ export async function analyzeEstimate({ projectInfo, estimateText, documentFiles
     throw new Error("Analysis model returned invalid JSON");
   }
 
-  const rawFindings = Array.isArray(parsed.findings) ? parsed.findings : [];
-  const findings = rawFindings.map((f) => coerceFinding(f, validItemIds)).filter(Boolean);
+  return {
+    rawFindings: Array.isArray(parsed.findings) ? parsed.findings : [],
+    usage: {
+      input_tokens: response.usage?.input_tokens ?? 0,
+      output_tokens: response.usage?.output_tokens ?? 0,
+    },
+  };
+}
+
+function chunk(array, size) {
+  const chunks = [];
+  for (let i = 0; i < array.length; i += size) chunks.push(array.slice(i, i + size));
+  return chunks;
+}
+
+/**
+ * The one function the rest of the app calls. Returns structured findings
+ * — never free-form text the UI would have to interpret — or throws, which
+ * the caller (review-analyze.js) turns into a failed analysis_runs row and
+ * a "we couldn't complete this review, your files are safe" response.
+ * Never returns partial/fabricated results on a parse failure.
+ *
+ * Internally splits vaultItems into ITEMS_PER_BATCH-sized batches and runs
+ * one Claude call per batch (in parallel), merging their findings. The
+ * estimate text and documentation are sent to every batch unchanged — only
+ * the knowledge-base item list is split — so this is purely about keeping
+ * each individual response's output bounded, not about reviewing the
+ * estimate itself in pieces. Costs scale with the number of batches (more
+ * input tokens resent per batch), which is the deliberate trade for a fix
+ * that keeps working as the Vault catalog keeps growing, rather than
+ * racing a fixed token ceiling against an ever-larger single request.
+ */
+export async function analyzeEstimate({ projectInfo, estimateText, documentFiles, vaultItems }) {
+  if (!process.env.ANTHROPIC_API_KEY) {
+    throw new Error("ANTHROPIC_API_KEY is not configured");
+  }
+
+  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+  const validItemIds = new Set(vaultItems.map((i) => i.id));
+  const batches = chunk(vaultItems, ITEMS_PER_BATCH);
+
+  const results = await Promise.all(
+    batches.map((batchItems) =>
+      callModelForBatch(client, { projectInfo, estimateText, documentFiles, vaultItems: batchItems }),
+    ),
+  );
+
+  const findings = results
+    .flatMap((r) => r.rawFindings)
+    .map((f) => coerceFinding(f, validItemIds))
+    .filter(Boolean);
+
+  const usage = results.reduce(
+    (total, r) => ({
+      input_tokens: total.input_tokens + r.usage.input_tokens,
+      output_tokens: total.output_tokens + r.usage.output_tokens,
+    }),
+    { input_tokens: 0, output_tokens: 0 },
+  );
 
   return {
     findings,
     model: DEFAULT_MODEL,
-    usage: {
-      input_tokens: response.usage?.input_tokens ?? null,
-      output_tokens: response.usage?.output_tokens ?? null,
-    },
+    usage,
   };
 }
 
