@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import Card from "../../components/ui/Card.jsx";
 import AdminTabs from "../../components/admin/AdminTabs.jsx";
 import { fetchAllItemsForAdmin } from "../../lib/api/adminItems.js";
@@ -7,13 +8,31 @@ import { fetchSubscribers } from "../../lib/api/adminSubscribers.js";
 import { fetchAnalysisRuns } from "../../lib/api/adminAnalysis.js";
 import { fetchFeedback } from "../../lib/api/feedback.js";
 
-function StatCard({ label, value, sub, alert }) {
-  return (
-    <Card className={alert ? "border-red-500/40" : ""}>
+// `to` is optional so a StatCard can be a plain display tile, but every
+// one on this page links somewhere — these numbers summarize that page,
+// and the natural (if previously unmet) expectation is that clicking one
+// takes you there, same as clicking its word in the tab row above.
+function StatCard({ label, value, sub, alert, to }) {
+  const content = (
+    <>
       <p className="text-xs font-bold uppercase tracking-wide text-white/50">{label}</p>
       <p className={`mt-2 text-3xl font-extrabold ${alert ? "text-red-400" : "text-white"}`}>{value}</p>
       {sub && <p className="mt-1 text-sm text-white/60">{sub}</p>}
-    </Card>
+    </>
+  );
+
+  if (!to) {
+    return <Card className={alert ? "border-red-500/40" : ""}>{content}</Card>;
+  }
+
+  return (
+    <Link to={to} className="block">
+      <Card
+        className={`transition hover:border-gold-500/60 ${alert ? "border-red-500/40" : ""}`}
+      >
+        {content}
+      </Card>
+    </Link>
   );
 }
 
@@ -61,32 +80,38 @@ export default function AdminHome() {
       {stats && (
         <div className="mt-6 grid gap-4 sm:grid-cols-3">
           <StatCard
+            to="/admin/items"
             label="Vault items"
             value={stats.itemsTotal}
             sub={`${stats.itemsActive} active · ${stats.itemsUnverified} not yet verified`}
           />
           <StatCard
+            to="/admin/leads"
             label="Scope Checker leads"
             value={stats.leadsTotal}
             sub={`${stats.leadsUncontacted} not yet contacted`}
           />
           <StatCard
+            to="/admin/subscribers"
             label="Subscribers"
             value={stats.subscribersTotal}
             sub={`${stats.subscribersActive} trialing or active`}
           />
           <StatCard
+            to="/admin/analysis"
             label="Estimate Review runs"
             value={stats.analysisTotal}
             sub={`Est. cost, last 30 days: $${stats.analysisCost30d.toFixed(2)}`}
           />
           <StatCard
+            to="/admin/analysis"
             label="Failed analyses"
             value={stats.analysisFailed}
             alert={stats.analysisFailed > 0}
             sub={stats.analysisFailed > 0 ? "Check Analysis runs — customers saw a failure message" : "None — good sign"}
           />
           <StatCard
+            to="/admin/feedback"
             label="Unreviewed feedback"
             value={stats.feedbackUnreviewed}
             alert={stats.feedbackUnreviewed > 0}
