@@ -1,6 +1,7 @@
 import { formatCurrency, formatRange, formatDate, formatBytes } from "../format.js";
 import { lineTotal, unitAmount, claimTotal } from "../claimMath.js";
 import { ANALYSIS_DISCLAIMER, VAULT_DISCLAIMER } from "../disclaimer.js";
+import { loadEmbeddableLogo } from "../pdfLogo.js";
 
 const MARGIN = 54; // 0.75in
 const PAGE_WIDTH = 612; // US Letter, pt
@@ -39,9 +40,10 @@ const FILE_TYPE_LABEL = { estimate: "Estimate", photo: "Photo", document: "Docum
  * export: keep it out of the initial bundle for visitors who never
  * generate a PDF.
  */
-export async function generateReviewSummaryPdf({ claim, rows, findings, files }) {
+export async function generateReviewSummaryPdf({ claim, rows, findings, files, profile }) {
   const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ unit: "pt", format: "letter" });
+  const logo = await loadEmbeddableLogo(profile?.logo_path);
   let y = MARGIN;
 
   // Footer height depends on how many lines the two disclaimers wrap to at
@@ -116,16 +118,22 @@ export async function generateReviewSummaryPdf({ claim, rows, findings, files })
     y = rowY + 13;
   }
 
-  // --- Title ----------------------------------------------------------------
+  // --- Title (logo, if any, top-left) ---------------------------------------
+  const headerLeft = logo ? MARGIN + logo.width + 14 : MARGIN;
+  const headerTop = y;
+  if (logo) {
+    doc.addImage(logo.dataUrl, "PNG", MARGIN, y, logo.width, logo.height);
+  }
+
   doc.setFont("helvetica", "bold");
   doc.setFontSize(16);
-  doc.text("Estimate Review Summary", MARGIN, y);
+  doc.text("Estimate Review Summary", headerLeft, y + 12);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
   doc.setTextColor(110);
-  doc.text(`Generated ${formatDate(new Date().toISOString())}`, PAGE_WIDTH - MARGIN, y, { align: "right" });
+  doc.text(`Generated ${formatDate(new Date().toISOString())}`, PAGE_WIDTH - MARGIN, y + 12, { align: "right" });
   doc.setTextColor(0);
-  y += 18;
+  y = Math.max(headerTop + 18, headerTop + (logo?.height || 0) + 14);
   paragraph(claim.project_type || claim.claim_number || claim.insured_name || "Untitled review", {
     size: 11,
     bold: true,

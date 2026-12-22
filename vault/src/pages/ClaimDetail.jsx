@@ -48,7 +48,7 @@ function groupPhotosByItemId(photos) {
 
 export default function ClaimDetail() {
   const { id } = useParams();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const [claim, setClaim] = useState(null);
   const [rows, setRows] = useState([]);
   const [photosByItemId, setPhotosByItemId] = useState({});
@@ -130,7 +130,7 @@ export default function ClaimDetail() {
     setSummaryExportedOk(false);
     try {
       const [findings, files] = await Promise.all([fetchFindings(id), fetchReviewFiles(id)]);
-      const doc = await generateReviewSummaryPdf({ claim, rows, findings, files });
+      const doc = await generateReviewSummaryPdf({ claim, rows, findings, files, profile });
       const claimLabel = claim.claim_number || claim.insured_name || claim.project_type || "review";
       doc.save(`Review Summary - ${claimLabel}.pdf`);
       await createLetterRecord({
